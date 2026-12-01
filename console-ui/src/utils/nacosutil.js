@@ -72,3 +72,47 @@ export const generateUrl = (url, params) => {
 export const isPlainObject = obj => {
   return Object.prototype.toString.call(obj) === '[object Object]';
 };
+
+const AUTH_EXPIRED_MESSAGES = [
+  'unknown user!',
+  'token invalid!',
+  'token expired!',
+  'session expired!',
+];
+
+/**
+ * 判断 HTTP 响应是否表示登录态已失效（如 token 过期或无效）
+ * @param {number} status HTTP 状态码
+ * @param {string} message 服务端返回的错误信息
+ * @returns {boolean} 是否为登录态失效
+ */
+export const isAuthExpiredResponse = (status, message) => {
+  return [401, 403].includes(status) && AUTH_EXPIRED_MESSAGES.includes(message);
+};
+
+/**
+ * 检查本地缓存的 JWT accessToken 是否已过期；非标准 JWT 或解析失败时返回 false，交由后端校验
+ * @param {string} rawToken localStorage 中存储的 token JSON 字符串
+ * @returns {boolean} 是否已明确过期
+ */
+export const isStoredTokenExpired = rawToken => {
+  if (!rawToken) {
+    return true;
+  }
+  try {
+    const { accessToken = '' } = JSON.parse(rawToken);
+    const parts = accessToken.split('.');
+    if (parts.length !== 3) {
+      return false;
+    }
+    // JWT payload 使用 base64url 编码，转换为标准 base64 后解析
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64));
+    if (typeof payload.exp === 'number') {
+      return payload.exp * 1000 <= Date.now();
+    }
+  } catch (e) {
+    return false;
+  }
+  return false;
+};

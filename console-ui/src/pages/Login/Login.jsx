@@ -22,6 +22,7 @@ import './index.scss';
 import Header from '../../layouts/Header';
 import PropTypes from 'prop-types';
 import { consoleLogin, consoleMfaVerify, guide, state } from '../../reducers/base';
+import { isStoredTokenExpired } from '../../utils/nacosutil';
 
 const FormItem = Form.Item;
 
@@ -54,9 +55,15 @@ class Login extends React.Component {
   }
 
   componentDidMount() {
-    if (localStorage.getItem('token')) {
-      const [baseUrl] = location.href.split('#');
-      location.href = `${baseUrl}#/`;
+    const rawToken = localStorage.getItem('token');
+    if (rawToken) {
+      // 若本地缓存的 JWT 已明确过期则直接清理并停留在登录页，避免先跳首页再被踢回
+      if (isStoredTokenExpired(rawToken)) {
+        localStorage.removeItem('token');
+      } else {
+        const [baseUrl] = location.href.split('#');
+        location.href = `${baseUrl}#/`;
+      }
     }
     this.handleSearch();
   }

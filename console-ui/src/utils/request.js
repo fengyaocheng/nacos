@@ -18,7 +18,7 @@ import axios from 'axios';
 import qs from 'qs';
 import { Message } from '@alifd/next';
 import { browserHistory } from 'react-router';
-import { isPlainObject } from './nacosutil';
+import { isPlainObject, isAuthExpiredResponse } from './nacosutil';
 // import { SUCCESS_RESULT_CODE } from '../constants';
 import { goRegister } from '../globalLib';
 
@@ -98,16 +98,12 @@ const request = () => {
         } else if (typeof data === 'object') {
           message = data.message;
         }
-        Message.error(message);
-
-        if (
-          [401, 403].includes(status) &&
-          ['unknown user!', 'token invalid!', 'token expired!', 'session expired!'].includes(
-            message
-          )
-        ) {
+        if (isAuthExpiredResponse(status, message)) {
+          // 登录态失效时清理缓存并跳回登录页，同时阻断后续业务组件的 401/403 权限弹窗
           goLogin();
+          return new Promise(() => {});
         }
+        Message.error(message);
         return Promise.reject(error.response);
       }
       Message.error(API_GENERAL_ERROR_MESSAGE);

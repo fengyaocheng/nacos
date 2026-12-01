@@ -18,6 +18,7 @@ import projectConfig from './config';
 import $ from 'jquery';
 import { Message } from '@alifd/next';
 import { LOGINPAGE_ENABLED } from './constants';
+import { isAuthExpiredResponse } from './utils/nacosutil';
 
 function goLogin() {
   const url = window.location.href;
@@ -549,14 +550,13 @@ const request = (function(_global) {
       error => {
         // 处理403 forbidden
         const { status, responseJSON = {} } = error || {};
+        if (isAuthExpiredResponse(status, responseJSON.message)) {
+          // 登录态失效时直接跳回登录页并中断 Promise 链，避免误弹命名空间无权限提示
+          goLogin();
+          return new Promise(() => {});
+        }
         if (responseJSON.message) {
           Message.error(responseJSON.message);
-        }
-        if (
-          [401, 403].includes(status) &&
-          ['unknown user!', 'token invalid!', 'token expired!'].includes(responseJSON.message)
-        ) {
-          goLogin();
         }
         return error;
       }
